@@ -1,7 +1,6 @@
 package rs.etf.vd263337m.gear_hub_mobile;
 
 import android.os.Bundle;
-
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -21,3 +20,4 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
     }
+}
