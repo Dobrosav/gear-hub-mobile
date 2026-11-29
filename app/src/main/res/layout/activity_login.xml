@@ -171,18 +171,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_banner_info"
-                android:lineSpacingExtra="3dp"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="12dp"
-                android:text="@string/login_info_banner"
-                android:textColor="@color/text_body"
-                android:textSize="12.5sp" />
-
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
