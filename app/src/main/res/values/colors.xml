@@ -2,4 +2,45 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- ETF Oprema Brand & Navy Palette -->
+    <color name="navy_primary">#16325C</color>
+    <color name="navy_dark">#0F2443</color>
+    <color name="navy_pressed">#0D2240</color>
+    <color name="gold_accent">#D4A017</color>
+
+    <!-- Backgrounds & Surfaces -->
+    <color name="bg_white">#FFFFFF</color>
+    <color name="bg_surface">#F8FAFC</color>
+    <color name="bg_placeholder">#F1F5F9</color>
+    <color name="bg_tab_active">#EBF1F8</color>
+
+    <!-- Borders & Dividers -->
+    <color name="border_card">#CBD5E1</color>
+    <color name="border_input">#94A3B8</color>
+    <color name="border_divider">#E2E8F0</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#111827</color>
+    <color name="text_body">#334155</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_label">#1E293B</color>
+    <color name="text_tab_inactive">#475569</color>
+
+    <!-- Semantic Status Colors -->
+    <color name="status_green">#15803D</color>
+    <color name="bg_green_soft">#F0FDF4</color>
+    <color name="bg_green_row">#DCFCE7</color>
+    <color name="border_green">#16A34A</color>
+
+    <color name="status_amber">#B45309</color>
+
+    <color name="status_red">#B91C1C</color>
+    <color name="text_red_dark">#991B1B</color>
+    <color name="bg_red_soft">#FEF2F2</color>
+    <color name="border_red">#DC2626</color>
+
+    <!-- Disabled Button -->
+    <color name="btn_disabled_bg">#E2E8F0</color>
+    <color name="btn_disabled_text">#64748B</color>
 </resources>

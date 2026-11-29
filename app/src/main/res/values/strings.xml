@@ -1,3 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">gear-hub-mobile</string>
+    <string name="app_name">ETF Oprema</string>
+    <string name="brand_title">ETF OPREMA</string>
+    <string name="brand_subtitle">Mobilna aplikacija</string>
+
+    <!-- Bottom Navigation -->
+    <string name="tab_catalog">Katalog</string>
+    <string name="tab_reservations">Termini</string>
+    <string name="tab_active">Aktivno</string>
+    <string name="tab_issue">Kvar</string>
+    <string name="tab_profile">Profil</string>
+
+    <!-- Auth -->
+    <string name="login_title">Prijava na sistem</string>
+    <string name="login_subtitle">Unesite vaše pristupne podatke za iznajmljivanje fakultetske opreme.</string>
+    <string name="login_error_subtitle">Proverite unete podatke i pokušajte ponovo.</string>
+    <string name="login_error_message">Greška pri prijavi: Pogrešno korisničko ime ili lozinka. Polja su zadržana radi ispravke.</string>
+    <string name="login_info_banner">Podaci za prijavu proveravaju se u lokalno sačuvanoj evidenciji korisnika.\nNakon uspešne prijave otvara se katalog opreme.</string>
+
+    <string name="register_title">Kreiranje novog naloga</string>
+    <string name="register_subtitle">Sva polja su obavezna za registraciju korisnika.</string>
 </resources>

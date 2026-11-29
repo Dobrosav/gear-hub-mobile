@@ -77,8 +77,6 @@ public class CatalogFragment extends Fragment {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // TODO [UPUTSTVO]: Po želji proširi pretragu i na opis ili inventarski kod
-                // (eq.description, eq.inventoryCode), ili dodaj filter čipove po tipu opreme.
                 filterEquipment(s != null ? s.toString() : "");
             }
 
