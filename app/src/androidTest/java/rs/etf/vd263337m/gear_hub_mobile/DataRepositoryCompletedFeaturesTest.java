@@ -132,4 +132,60 @@ public class DataRepositoryCompletedFeaturesTest {
         assertEquals("PENDING", created.adminDecision);
         assertEquals("content://media/image/42", created.photoUrl);
     }
+
+    @Test
+    public void pickupActiveReturnLifecycle_enforcesOneHourRuleAndRequiredPhoto() {
+        assertNotNull(repo.login("marko.m", "User123!"));
+
+        long now = System.currentTimeMillis();
+        // Rezervacija za 3 sata od sada -> preuzimanje još nije moguće
+        Rental futureRental = repo.createReservation(
+                "eq-004", now + 3L * 3600_000L, now + 5L * 3600_000L);
+        assertNotNull(futureRental);
+        assertFalse(repo.canConfirmPickup(futureRental));
+        assertFalse(repo.confirmPickup(futureRental.id));
+
+        // Rezervacija koja počinje za 30 minuta -> preuzimanje je dozvoljeno
+        Rental readyRental = repo.createReservation(
+                "eq-002", now + 30L * 60_000L, now + 150L * 60_000L);
+        assertNotNull(readyRental);
+        assertTrue(repo.canConfirmPickup(readyRental));
+        assertTrue(repo.confirmPickup(readyRental.id));
+
+        Rental active = repo.getRentalById(readyRental.id);
+        assertNotNull(active);
+        assertEquals("ACTIVE", active.status);
+        assertEquals("RENTED", repo.getEquipmentById("eq-002").status);
+
+        // Vraćanje bez fotografije mora biti odbijeno
+        assertNull(repo.returnEquipment(readyRental.id, "   "));
+        assertEquals("ACTIVE", repo.getRentalById(readyRental.id).status);
+
+        // Vraćanje sa fotografijom završava iznajmljivanje i vraća opremu u AVAILABLE
+        Rental completed = repo.returnEquipment(readyRental.id, "file:///returns/proof.jpg");
+        assertNotNull(completed);
+        assertEquals("COMPLETED", completed.status);
+        assertNotNull(completed.totalPrice);
+        assertEquals("file:///returns/proof.jpg", completed.returnPhotoUrl);
+        assertEquals("AVAILABLE", repo.getEquipmentById("eq-002").status);
+    }
+
+    @Test
+    public void profileUpdateAndPasswordChange_persistsAndAllowsRelogin() {
+        assertNotNull(repo.login("marko.m", "User123!"));
+
+        boolean updated = repo.updateCurrentUserProfile(
+                "Marko", "Marković-Novi", "+381 64 999 8888", "marko.novi@etf.bg.ac.rs", "NovaLozinka123!");
+        assertTrue(updated);
+
+        User current = repo.getCurrentUser();
+        assertNotNull(current);
+        assertEquals("Marković-Novi", current.lastName);
+        assertEquals("+381 64 999 8888", current.phone);
+        assertEquals("marko.novi@etf.bg.ac.rs", current.email);
+
+        repo.logout();
+        assertNull(repo.login("marko.m", "User123!"));
+        assertNotNull(repo.login("marko.m", "NovaLozinka123!"));
+    }
 }

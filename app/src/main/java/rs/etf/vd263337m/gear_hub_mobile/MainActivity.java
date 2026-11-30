@@ -145,8 +145,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void logoutToLogin() {
-        // TODO [UPUTSTVO]: Odjava korisnika:
-        // Pozovi DataRepository.getInstance(this).logout(); pre prelaska na LoginActivity.
         DataRepository.getInstance(this).logout();
 
         Intent intent = new Intent(this, LoginActivity.class);
