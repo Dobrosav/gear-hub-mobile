@@ -1,6 +1,7 @@
 package rs.etf.vd263337m.gear_hub_mobile.ui.catalog;
 
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -33,6 +34,8 @@ import rs.etf.vd263337m.gear_hub_mobile.util.FormatUtils;
 public class EquipmentDetailFragment extends Fragment {
 
     private static final String ARG_EQUIPMENT_ID = "equipment_id";
+    private static final int FIRST_SLOT_HOUR = 10;
+    private static final int LAST_SLOT_END_HOUR = 20;
 
     private static class TimeSlot {
         final int startHour;
@@ -50,14 +53,21 @@ public class EquipmentDetailFragment extends Fragment {
         }
     }
 
+    private DataRepository repo;
     private String equipmentId;
     private Equipment equipment;
     private final Calendar selectedDate = Calendar.getInstance();
     private final List<TimeSlot> slots = new ArrayList<>();
-    private int selectedSlotIndex = -1;
+
+    private int selectedStartHour = -1;
+    private int selectedStartMinute = 0;
+    private int selectedEndHour = -1;
+    private int selectedEndMinute = 0;
 
     private LinearLayout llSlotRows;
     private TextView tvCalendarDateHeader;
+    private TextView tvCustomStartTime;
+    private TextView tvCustomEndTime;
     private TextView tvSlotStatusBanner;
 
     public static EquipmentDetailFragment newInstance(String equipmentId) {
@@ -80,7 +90,7 @@ public class EquipmentDetailFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         equipmentId = getArguments() != null ? getArguments().getString(ARG_EQUIPMENT_ID) : "eq-001";
-        DataRepository repo = DataRepository.getInstance(requireContext());
+        repo = DataRepository.getInstance(requireContext());
         equipment = repo.getEquipmentById(equipmentId);
         if (equipment == null && !repo.getAllEquipment().isEmpty()) {
             equipment = repo.getAllEquipment().get(0);
@@ -96,6 +106,8 @@ public class EquipmentDetailFragment extends Fragment {
         tvCalendarDateHeader = view.findViewById(R.id.tvCalendarDateHeader);
         TextView tvChangeDate = view.findViewById(R.id.tvChangeDate);
         llSlotRows = view.findViewById(R.id.llSlotRows);
+        tvCustomStartTime = view.findViewById(R.id.tvCustomStartTime);
+        tvCustomEndTime = view.findViewById(R.id.tvCustomEndTime);
         tvSlotStatusBanner = view.findViewById(R.id.tvSlotStatusBanner);
         AppCompatButton btnReserveSlot = view.findViewById(R.id.btnReserveSlot);
         TextView tvReportIssue = view.findViewById(R.id.tvReportIssueFromDetail);
@@ -118,52 +130,27 @@ public class EquipmentDetailFragment extends Fragment {
             tvDetailDescription.setText("Tip: " + equipment.type + " • " + equipment.description);
         }
 
-        tvChangeDate.setOnClickListener(v -> {
-            DatePickerDialog dialog = new DatePickerDialog(
-                    requireContext(),
-                    (datePicker, year, month, dayOfMonth) -> {
-                        selectedDate.set(Calendar.YEAR, year);
-                        selectedDate.set(Calendar.MONTH, month);
-                        selectedDate.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-                        buildAndRenderSlots(repo);
-                    },
-                    selectedDate.get(Calendar.YEAR),
-                    selectedDate.get(Calendar.MONTH),
-                    selectedDate.get(Calendar.DAY_OF_MONTH)
-            );
-            dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
-            dialog.show();
-        });
+        tvChangeDate.setOnClickListener(v -> openDatePicker());
+        tvCustomStartTime.setOnClickListener(v -> openStartTimePicker());
+        tvCustomEndTime.setOnClickListener(v -> openEndTimePicker());
 
         btnReserveSlot.setOnClickListener(v -> {
-            if (selectedSlotIndex < 0 || selectedSlotIndex >= slots.size()
-                    || slots.get(selectedSlotIndex).past
-                    || !slots.get(selectedSlotIndex).available) {
-                showSlotBanner(false, "Izaberite slobodan budući termin iz tabele ili promenite datum.");
+            String error = validateCurrentSelection();
+            if (error != null) {
+                showSlotBanner(false, error);
+                buildAndRenderSlots(false);
                 return;
             }
-            TimeSlot chosen = slots.get(selectedSlotIndex);
-            long startMs = slotMillis(chosen.startHour);
-            long endMs = slotMillis(chosen.endHour);
-
-            if (startMs <= System.currentTimeMillis()) {
-                showSlotBanner(false, "Izabrani termin je već prošao.");
-                buildAndRenderSlots(repo);
-                return;
-            }
-
-            boolean slotAvailable = repo.isSlotAvailable(equipmentId, startMs, endMs);
-            if (!slotAvailable) {
-                showSlotBanner(false, "Izabrani termin je zauzet.");
-                return;
-            }
+            long startMs = timeMillis(selectedStartHour, selectedStartMinute);
+            long endMs = timeMillis(selectedEndHour, selectedEndMinute);
             Rental created = repo.createReservation(equipmentId, startMs, endMs);
             if (created == null) {
                 showSlotBanner(false, "Rezervacija nije uspešno kreirana.");
                 return;
             }
             String eqName = equipment != null ? equipment.name : "Oprema";
-            String banner = "Rezervacija za „" + eqName + "“ (" + chosen.label + ") je uspešno kreirana!";
+            String period = formatPeriodLabel();
+            String banner = "Rezervacija za „" + eqName + "“ (" + period + ") je uspešno kreirana!";
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).openReservationsWithBanner(banner);
             }
@@ -175,45 +162,104 @@ public class EquipmentDetailFragment extends Fragment {
             }
         });
 
-        buildAndRenderSlots(repo);
+        buildAndRenderSlots(true);
     }
 
-    private void buildAndRenderSlots(DataRepository repo) {
+    private void openDatePicker() {
+        DatePickerDialog dialog = new DatePickerDialog(
+                requireContext(),
+                (datePicker, year, month, dayOfMonth) -> {
+                    selectedDate.set(Calendar.YEAR, year);
+                    selectedDate.set(Calendar.MONTH, month);
+                    selectedDate.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    buildAndRenderSlots(true);
+                },
+                selectedDate.get(Calendar.YEAR),
+                selectedDate.get(Calendar.MONTH),
+                selectedDate.get(Calendar.DAY_OF_MONTH)
+        );
+        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
+        dialog.show();
+    }
+
+    private void openStartTimePicker() {
+        int initialHour = selectedStartHour >= 0 ? selectedStartHour : Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        int initialMinute = selectedStartHour >= 0 ? selectedStartMinute : 0;
+        new TimePickerDialog(requireContext(), (picker, hourOfDay, minute) -> {
+            selectedStartHour = hourOfDay;
+            selectedStartMinute = minute;
+            if (selectedEndHour < 0 || timeMillis(selectedEndHour, selectedEndMinute) <= timeMillis(hourOfDay, minute)) {
+                int nextHour = Math.min(23, hourOfDay + 1);
+                selectedEndHour = nextHour;
+                selectedEndMinute = (nextHour == hourOfDay) ? 59 : minute;
+            }
+            renderSlotRows();
+            updateSelectionSummary();
+        }, initialHour, initialMinute, true).show();
+    }
+
+    private void openEndTimePicker() {
+        int initialHour = selectedEndHour >= 0 ? selectedEndHour
+                : (selectedStartHour >= 0 ? Math.min(23, selectedStartHour + 1) : Calendar.getInstance().get(Calendar.HOUR_OF_DAY) + 1);
+        int initialMinute = selectedEndHour >= 0 ? selectedEndMinute : selectedStartMinute;
+        new TimePickerDialog(requireContext(), (picker, hourOfDay, minute) -> {
+            selectedEndHour = hourOfDay;
+            selectedEndMinute = minute;
+            renderSlotRows();
+            updateSelectionSummary();
+        }, initialHour, initialMinute, true).show();
+    }
+
+    private void buildAndRenderSlots(boolean resetSelectionToFirstFree) {
         tvCalendarDateHeader.setText("Kalendar dostupnosti — " + FormatUtils.formatDate(selectedDate.getTimeInMillis()));
         slots.clear();
-        selectedSlotIndex = -1;
 
         long nowMs = System.currentTimeMillis();
-        int[][] hours = {{10, 12}, {12, 14}, {14, 16}, {16, 18}, {18, 20}};
-        for (int[] pair : hours) {
-            long startMs = slotMillis(pair[0]);
-            long endMs = slotMillis(pair[1]);
+        for (int hour = FIRST_SLOT_HOUR; hour < LAST_SLOT_END_HOUR; hour++) {
+            long startMs = timeMillis(hour, 0);
+            long endMs = timeMillis(hour + 1, 0);
             boolean isPast = startMs <= nowMs;
             boolean free = !isPast && repo.isSlotAvailable(equipmentId, startMs, endMs);
-            slots.add(new TimeSlot(pair[0], pair[1], free, isPast));
+            slots.add(new TimeSlot(hour, hour + 1, free, isPast));
         }
 
-        for (int i = 0; i < slots.size(); i++) {
-            if (!slots.get(i).past && slots.get(i).available) {
-                selectedSlotIndex = i;
-                break;
+        if (resetSelectionToFirstFree) {
+            selectedStartHour = -1;
+            selectedEndHour = -1;
+            for (TimeSlot slot : slots) {
+                if (!slot.past && slot.available) {
+                    selectedStartHour = slot.startHour;
+                    selectedStartMinute = 0;
+                    selectedEndHour = slot.endHour;
+                    selectedEndMinute = 0;
+                    break;
+                }
             }
         }
+
         renderSlotRows();
+        updateSelectionSummary();
     }
 
     private void renderSlotRows() {
         llSlotRows.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(requireContext());
 
-        for (int i = 0; i < slots.size(); i++) {
-            TimeSlot slot = slots.get(i);
+        boolean hasValidRange = hasSelection()
+                && timeMillis(selectedEndHour, selectedEndMinute) > timeMillis(selectedStartHour, selectedStartMinute);
+        long selStartMs = hasValidRange ? timeMillis(selectedStartHour, selectedStartMinute) : -1L;
+        long selEndMs = hasValidRange ? timeMillis(selectedEndHour, selectedEndMinute) : -1L;
+
+        for (TimeSlot slot : slots) {
             View row = inflater.inflate(R.layout.item_slot_row, llSlotRows, false);
             LinearLayout container = row.findViewById(R.id.rowSlotContainer);
             TextView tvTime = row.findViewById(R.id.tvSlotTime);
             TextView tvStatus = row.findViewById(R.id.tvSlotStatus);
 
             tvTime.setText(slot.label);
+            long slotStartMs = timeMillis(slot.startHour, 0);
+            long slotEndMs = timeMillis(slot.endHour, 0);
+            boolean overlapsSelection = hasValidRange && selStartMs < slotEndMs && selEndMs > slotStartMs;
 
             if (slot.past) {
                 container.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.bg_placeholder));
@@ -227,7 +273,7 @@ public class EquipmentDetailFragment extends Fragment {
                 tvStatus.setText("Zauzeto (preklapanje nije dozvoljeno)");
                 tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_red));
                 tvStatus.setTypeface(null, Typeface.NORMAL);
-            } else if (i == selectedSlotIndex) {
+            } else if (overlapsSelection) {
                 container.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.bg_green_row));
                 tvTime.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary));
                 tvStatus.setText("✓ Izabrano (Slobodno)");
@@ -241,7 +287,6 @@ public class EquipmentDetailFragment extends Fragment {
                 tvStatus.setTypeface(null, Typeface.BOLD);
             }
 
-            final int index = i;
             container.setOnClickListener(v -> {
                 if (slot.past) {
                     showSlotBanner(false, "Termin " + slot.label + " je već prošao i ne može se rezervisati.");
@@ -251,19 +296,60 @@ public class EquipmentDetailFragment extends Fragment {
                     showSlotBanner(false, "Termin " + slot.label + " je zauzet (preklapanje nije dozvoljeno).");
                     return;
                 }
-                selectedSlotIndex = index;
+                selectedStartHour = slot.startHour;
+                selectedStartMinute = 0;
+                selectedEndHour = slot.endHour;
+                selectedEndMinute = 0;
                 renderSlotRows();
+                updateSelectionSummary();
             });
 
             llSlotRows.addView(row);
         }
+    }
 
-        if (selectedSlotIndex >= 0 && selectedSlotIndex < slots.size()) {
-            TimeSlot chosen = slots.get(selectedSlotIndex);
-            showSlotBanner(true, "Oprema je dostupna u izabranom terminu (" + chosen.label + ").");
+    private void updateSelectionSummary() {
+        tvCustomStartTime.setText(selectedStartHour >= 0
+                ? String.format(Locale.US, "Od: %02d:%02d", selectedStartHour, selectedStartMinute)
+                : "Od: --:--");
+        tvCustomEndTime.setText(selectedEndHour >= 0
+                ? String.format(Locale.US, "Do: %02d:%02d", selectedEndHour, selectedEndMinute)
+                : "Do: --:--");
+
+        String error = validateCurrentSelection();
+        if (error == null) {
+            showSlotBanner(true, "Oprema je dostupna u izabranom terminu (" + formatPeriodLabel() + ").");
         } else {
-            showSlotBanner(false, "Nema dostupnih budućih termina za izabrani datum. Izaberite drugi datum.");
+            showSlotBanner(false, error);
         }
+    }
+
+    @Nullable
+    private String validateCurrentSelection() {
+        if (!hasSelection()) {
+            return "Izaberite slobodan termin iz tabele ili unesite vreme Od – Do.";
+        }
+        long startMs = timeMillis(selectedStartHour, selectedStartMinute);
+        long endMs = timeMillis(selectedEndHour, selectedEndMinute);
+        if (endMs <= startMs) {
+            return "Vreme završetka mora biti posle vremena početka.";
+        }
+        if (startMs <= System.currentTimeMillis()) {
+            return "Izabrani termin (" + formatPeriodLabel() + ") je već prošao.";
+        }
+        if (!repo.isSlotAvailable(equipmentId, startMs, endMs)) {
+            return "Termin " + formatPeriodLabel() + " se preklapa sa postojećom rezervacijom.";
+        }
+        return null;
+    }
+
+    private boolean hasSelection() {
+        return selectedStartHour >= 0 && selectedEndHour >= 0;
+    }
+
+    private String formatPeriodLabel() {
+        return String.format(Locale.US, "%02d:%02d – %02d:%02d",
+                selectedStartHour, selectedStartMinute, selectedEndHour, selectedEndMinute);
     }
 
     private void showSlotBanner(boolean isAvailable, String message) {
@@ -277,10 +363,10 @@ public class EquipmentDetailFragment extends Fragment {
         }
     }
 
-    private long slotMillis(int hourOfDay) {
+    private long timeMillis(int hourOfDay, int minute) {
         Calendar cal = (Calendar) selectedDate.clone();
         cal.set(Calendar.HOUR_OF_DAY, hourOfDay);
-        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.MINUTE, minute);
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         return cal.getTimeInMillis();

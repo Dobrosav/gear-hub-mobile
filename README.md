@@ -24,7 +24,7 @@ The primary focus of this project is **clean, faithful User Interface (UI) and U
    - Registration screen (`RegisterActivity`) with required-field checks, email format validation (`Patterns.EMAIL_ADDRESS`), minimum 6-character password rule, duplicate-username detection, and auto-scroll to error banners.
 2. **Equipment Catalog & Availability Calendar (`ui/catalog/`)**
    - Searchable catalog (`CatalogFragment`, `EquipmentAdapter`) excluding disabled devices, with live filtering by equipment name and type, cached asset thumbnails (`AssetImageLoader`), and availability badges (`DOSTUPNO`, `NA ODRŽAVANJU`).
-   - Equipment details (`EquipmentDetailFragment`) with a `DatePickerDialog` (past dates disabled), 2-hour daily availability slots (`10:00 – 20:00`), automatic graying-out of past slots on the current day, and overlap-free reservation creation.
+   - Equipment details (`EquipmentDetailFragment`) with a `DatePickerDialog` (past dates disabled), 1-hour daily availability slots (`10:00 – 20:00`), custom start/end `TimePickerDialog` selection (`Od – Do`), automatic graying-out of past slots on the current day, and overlap-free reservation creation.
 3. **Reservations & Pickup (`ui/reservations/`)**
    - Chronological reservation list (`ReservationsFragment`, `ReservationAdapter`) distinguishing ready-for-pickup slots (`SPREMNO ZA PREUZIMANJE`, within 1 hour of start time) from scheduled future slots (`ZAKAZANO`, button disabled).
    - Empty-state card when no active reservations exist.
