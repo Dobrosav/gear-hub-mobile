@@ -39,12 +39,14 @@ public class EquipmentDetailFragment extends Fragment {
         final int endHour;
         final String label;
         final boolean available;
+        final boolean past;
 
-        TimeSlot(int startHour, int endHour, boolean available) {
+        TimeSlot(int startHour, int endHour, boolean available, boolean past) {
             this.startHour = startHour;
             this.endHour = endHour;
             this.label = String.format(Locale.US, "%02d:00 – %02d:00", startHour, endHour);
             this.available = available;
+            this.past = past;
         }
     }
 
@@ -134,13 +136,21 @@ public class EquipmentDetailFragment extends Fragment {
         });
 
         btnReserveSlot.setOnClickListener(v -> {
-            if (selectedSlotIndex < 0 || selectedSlotIndex >= slots.size() || !slots.get(selectedSlotIndex).available) {
-                showSlotBanner(false, "Izaberite slobodan termin iz tabele iznad pre potvrde rezervacije.");
+            if (selectedSlotIndex < 0 || selectedSlotIndex >= slots.size()
+                    || slots.get(selectedSlotIndex).past
+                    || !slots.get(selectedSlotIndex).available) {
+                showSlotBanner(false, "Izaberite slobodan budući termin iz tabele ili promenite datum.");
                 return;
             }
             TimeSlot chosen = slots.get(selectedSlotIndex);
             long startMs = slotMillis(chosen.startHour);
             long endMs = slotMillis(chosen.endHour);
+
+            if (startMs <= System.currentTimeMillis()) {
+                showSlotBanner(false, "Izabrani termin je već prošao.");
+                buildAndRenderSlots(repo);
+                return;
+            }
 
             boolean slotAvailable = repo.isSlotAvailable(equipmentId, startMs, endMs);
             if (!slotAvailable) {
@@ -173,16 +183,18 @@ public class EquipmentDetailFragment extends Fragment {
         slots.clear();
         selectedSlotIndex = -1;
 
-        int[][] hours = {{10, 12}, {12, 14}, {14, 16}};
+        long nowMs = System.currentTimeMillis();
+        int[][] hours = {{10, 12}, {12, 14}, {14, 16}, {16, 18}, {18, 20}};
         for (int[] pair : hours) {
             long startMs = slotMillis(pair[0]);
             long endMs = slotMillis(pair[1]);
-            boolean free = repo.isSlotAvailable(equipmentId, startMs, endMs);
-            slots.add(new TimeSlot(pair[0], pair[1], free));
+            boolean isPast = startMs <= nowMs;
+            boolean free = !isPast && repo.isSlotAvailable(equipmentId, startMs, endMs);
+            slots.add(new TimeSlot(pair[0], pair[1], free, isPast));
         }
 
         for (int i = 0; i < slots.size(); i++) {
-            if (slots.get(i).available) {
+            if (!slots.get(i).past && slots.get(i).available) {
                 selectedSlotIndex = i;
                 break;
             }
@@ -203,7 +215,13 @@ public class EquipmentDetailFragment extends Fragment {
 
             tvTime.setText(slot.label);
 
-            if (!slot.available) {
+            if (slot.past) {
+                container.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.bg_placeholder));
+                tvTime.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
+                tvStatus.setText("Prošao termin (nije dostupno)");
+                tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
+                tvStatus.setTypeface(null, Typeface.NORMAL);
+            } else if (!slot.available) {
                 container.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.bg_red_soft));
                 tvTime.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_red));
                 tvStatus.setText("Zauzeto (preklapanje nije dozvoljeno)");
@@ -225,6 +243,10 @@ public class EquipmentDetailFragment extends Fragment {
 
             final int index = i;
             container.setOnClickListener(v -> {
+                if (slot.past) {
+                    showSlotBanner(false, "Termin " + slot.label + " je već prošao i ne može se rezervisati.");
+                    return;
+                }
                 if (!slot.available) {
                     showSlotBanner(false, "Termin " + slot.label + " je zauzet (preklapanje nije dozvoljeno).");
                     return;
@@ -240,7 +262,7 @@ public class EquipmentDetailFragment extends Fragment {
             TimeSlot chosen = slots.get(selectedSlotIndex);
             showSlotBanner(true, "Oprema je dostupna u izabranom terminu (" + chosen.label + ").");
         } else {
-            showSlotBanner(false, "Trenutno nema slobodnih termina za izabrani datum.");
+            showSlotBanner(false, "Nema dostupnih budućih termina za izabrani datum. Izaberite drugi datum.");
         }
     }
 
