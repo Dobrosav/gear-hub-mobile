@@ -1,7 +1,6 @@
 package rs.etf.vd263337m.gear_hub_mobile.ui.active;
 
 import android.database.Cursor;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
@@ -10,19 +9,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatButton;
 import androidx.fragment.app.Fragment;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.Locale;
 
 import rs.etf.vd263337m.gear_hub_mobile.MainActivity;
@@ -53,25 +47,6 @@ public class ReturnEquipmentFragment extends Fragment {
     private TextView tvTariffLabel;
     private TextView tvTariffValue;
     private TextView tvFinalPrice;
-
-    private final ActivityResultLauncher<Void> takePhotoLauncher =
-            registerForActivityResult(new ActivityResultContracts.TakePicturePreview(), bitmap -> {
-                if (bitmap != null) {
-                    String fileName = "return_" + System.currentTimeMillis() + ".jpg";
-                    File returnsDir = new File(requireContext().getFilesDir(), "returns");
-                    if (!returnsDir.exists()) {
-                        returnsDir.mkdirs();
-                    }
-                    File outFile = new File(returnsDir, fileName);
-                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, fos);
-                        onPhotoAttached(outFile.getAbsolutePath(), fileName);
-                    } catch (IOException e) {
-                        Toast.makeText(requireContext(),
-                                "Greška pri čuvanju fotografije.", Toast.LENGTH_SHORT).show();
-                    }
-                }
-            });
 
     private final ActivityResultLauncher<String> pickPhotoLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
@@ -125,7 +100,7 @@ public class ReturnEquipmentFragment extends Fragment {
 
         refreshBillingDetails();
 
-        View.OnClickListener choosePhotoClick = v -> showPhotoSourceDialog();
+        View.OnClickListener choosePhotoClick = v -> pickPhotoLauncher.launch("image/*");
         btnTakePhoto.setOnClickListener(choosePhotoClick);
         boxAttachedPhoto.setOnClickListener(choosePhotoClick);
 
@@ -149,20 +124,6 @@ public class ReturnEquipmentFragment extends Fragment {
         });
 
         updatePhotoState();
-    }
-
-    private void showPhotoSourceDialog() {
-        String[] options = {"Fotografiši kamerom", "Izaberi iz galerije"};
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Fotografija stanja opreme")
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        takePhotoLauncher.launch(null);
-                    } else {
-                        pickPhotoLauncher.launch("image/*");
-                    }
-                })
-                .show();
     }
 
     private void onPhotoAttached(String storedPathOrUri, String displayName) {

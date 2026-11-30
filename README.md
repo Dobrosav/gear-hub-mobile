@@ -30,7 +30,7 @@ The primary focus of this project is **clean, faithful User Interface (UI) and U
    - Empty-state card when no active reservations exist.
 4. **Active Rental Tracking & Mandatory-Photo Return (`ui/active/`)**
    - Live active rental view (`ActiveRentalFragment`) updating elapsed usage duration and running cost every 5 seconds via a lifecycle-safe `Handler` (`onResume()` / `onPause()` / `onDestroyView()`).
-   - Return equipment flow (`ReturnEquipmentFragment`) enforcing mandatory condition photography before completion — supports both camera capture (`TakePicturePreview`, saved as JPEG in internal storage) and gallery selection (`GetContent`), updating final duration and billing before completing the rental.
+   - Return equipment flow (`ReturnEquipmentFragment`) enforcing mandatory condition photography before completion via gallery image selection (`GetContent`), updating final duration and billing before completing the rental.
 5. **Rental History (`ui/reservations/HistoryFragment`)**
    - Read-only table of completed rentals sorted newest-first, with confirmation banners after equipment return and a clean empty state.
 6. **Issue Reporting (`ui/issue/`)**
